@@ -1213,6 +1213,30 @@ async def unban_player(account_id: str, request: Request):
     return JSONResponse(content={"ok": True})
 
 
+@router.post("/api/player/{account_id}/grab-ip")
+async def grab_player_ip(account_id: str, request: Request):
+    """Grab a player's known IPs (account lastIP + recentIPs) - the raw material an
+    IP-ban is built from. No state change: staff review the IPs here, then ban one
+    (or all) from the editor."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="request body must be an object")
+    _require_moderation_password(body)
+    doc = await accounts.find_one({"accountID": account_id},
+                                  {"_id": 0, "displayName": 1, "lastIP": 1, "recentIPs": 1, "deviceKeys": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Account not found")
+    who = _authed_name(request) or "?"
+    name = re.sub(r"<[^>]+>", "", str(doc.get("displayName") or "")).strip() or str(account_id)
+    ips = sorted(set(filter(None, [doc.get("lastIP")] + list(doc.get("recentIPs") or []))))
+    await _discord_notify(f"**{who}** grabbed **{name}** (`{account_id}`) IPs: "
+                          + (", ".join(f"`{i}`" for i in ips) or "`none`"))
+    return JSONResponse(content={"ok": True, "accountID": account_id, "name": name, "ips": ips})
+
+
 # ÔöÇÔöÇ Kick (boot) players ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
 # One-shot boots, not bans: see services/kick.py. Build UI on these.
 

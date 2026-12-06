@@ -242,7 +242,7 @@ function renderJsonEditor(opts) {
     <p class="note" id="sel"></p>
     <textarea id="ed" placeholder="select ${opts.label} above"></textarea>
     ${opts.devreset ? `<p class="note">Accounts are locked to the headset they play on. If a player gets "locked to another headset" (new or factory-reset headset, or new internet), select them and press <b>Reset headset lock</b>; their next login sets their headset.</p>` : ""}
-    <div class="row" style="margin-top:10px"><button class="go" id="save">Save</button>${opts.kick ? ` <button class="blk" id="kickrow">Kick</button>` : ""}${opts.devreset ? ` <button class="blk adminonly" id="devrow">Reset headset lock</button>` : ""}${opts.block ? ` <button class="blk adminonly" id="blockrow">Block</button>` : ""}${opts.del ? ` <button class="del adminonly" id="delrow">Delete</button>` : ""}</div>`;
+    <div class="row" style="margin-top:10px"><button class="go" id="save">Save</button>${opts.kick ? ` <button class="blk" id="kickrow">Kick</button>` : ""}${opts.grabIp ? ` <button class="go" id="grabrow">Grab IP</button>` : ""}${opts.devreset ? ` <button class="blk adminonly" id="devrow">Reset headset lock</button>` : ""}${opts.block ? ` <button class="blk adminonly" id="blockrow">Block</button>` : ""}${opts.del ? ` <button class="del adminonly" id="delrow">Delete</button>` : ""}</div>`;
   const ed = document.getElementById("ed");
   const sel = document.getElementById("sel");
   let id = null, run = null, loaded = null;
@@ -300,6 +300,17 @@ function renderJsonEditor(opts) {
     try { await opts.kick(id, reason.trim(), moderationPassword); toast("Kicked - lands within about a minute"); }
     catch (e) { toast(e.message, true); }
   };
+  const grabBtn = document.getElementById("grabrow");
+  if (grabBtn) grabBtn.onclick = async () => {
+    if (!id) return toast("Select a player first", true);
+    const moderationPassword = await askModerationPassword();
+    if (moderationPassword === null) return;
+    try {
+      const r = await opts.grabIp(id, moderationPassword);
+      const ips = (r && r.ips) || [];
+      toast("Grabbed IPs for " + ((loaded && loaded.displayName) || id) + ": " + (ips.length ? ips.join(", ") : "none recorded yet"));
+    } catch (e) { toast(e.message, true); }
+  };
   const devBtn = document.getElementById("devrow");
   if (devBtn) devBtn.onclick = async () => {
     if (!id) return toast("Select a player first", true);
@@ -348,6 +359,7 @@ const tabs = {
     del: (id, moderationPassword) => api("/player/" + encodeURIComponent(id), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moderationPassword }) }),
     kick: (id, reason, moderationPassword) => api("/player/" + encodeURIComponent(id) + "/kick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason, moderationPassword }) }),
     devreset: id => api("/player/" + encodeURIComponent(id) + "/device-reset", { method: "POST" }),
+    grabIp: async (id, moderationPassword) => api("/player/" + encodeURIComponent(id) + "/grab-ip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moderationPassword }) }),
     block: (id, blocked, moderationPassword, hours) => {
       const headers = { "Content-Type": "application/json" };
       if (!blocked) return api("/player/" + encodeURIComponent(id) + "/unban", { method: "POST", headers, body: JSON.stringify({ moderationPassword }) });
